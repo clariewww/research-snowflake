@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CANSTOREnergy research snowflake (light)</title>
+<meta name="description" content="CANSTOREnergy research outputs, grown as a snowflake: 76 papers by 60 people, October 2023 to January 2026.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Outfit:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F4F7FA}
+.sf-row{display:flex;flex-direction:row-reverse;flex-wrap:wrap;align-items:flex-start;gap:28px}
+.sf-viz{flex:999 1 640px;min-width:0;position:sticky;top:0;height:100vh;max-height:1100px;min-height:620px;align-self:flex-start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#F4F7FA;z-index:1}
+.sf-text{flex:0 1 330px;min-width:0;max-width:340px}
+.sf-step{min-height:720px;display:flex;flex-direction:column;justify-content:center;gap:12px;position:relative;padding-left:28px}
+.sf-canvas{width:min(100%, calc(100vh - 104px));max-width:1060px;aspect-ratio:1/1;height:auto;display:block}
+.sf-card{position:absolute;top:18px;left:0;width:310px;max-height:calc(100% - 140px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:12px;border:1px solid #D3DDE5;background:rgba(255,255,255,0.96);backdrop-filter:blur(6px);z-index:3;box-shadow:0 10px 30px rgba(16,32,46,0.12)}.sf-row-btn:hover{background:#E3ECF3 !important}.sf-au:hover{border-color:#2B6489 !important}
+@media (max-width: 900px){.sf-card{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-height:60%}}
+.sf-chip{transition:background .2s,border-color .2s,opacity .2s}.sf-chip:hover{background:#E3ECF3 !important}.sf-col:hover{background:#E3ECF3 !important}.sf-col{transition:background .2s,opacity .2s}
+@media (max-width: 900px){
+  .sf-text{flex:1 1 100%;max-width:none}
+  .sf-viz{height:64vh;min-height:380px;padding-top:6px}
+  .sf-canvas{width:min(100%, calc(64vh - 56px))}
+  .sf-step{min-height:80vh}
+  .sf-legend{display:none !important}
+}
+</style>
+</head>
+<body>
+<a href="dark.html" style="position: fixed; top: 14px; right: 16px; z-index: 10; font: 500 12px Outfit, system-ui, sans-serif; color: #4E6475; text-decoration: none; padding: 6px 12px; border: 1px solid #D3DDE5; border-radius: 999px; background: #F4F7FA">Dark version</a>
+<div id="root"></div>
+<script>
+(function () {
+  var inst, template, fns = [], root = document.getElementById('root');
+  window.DCLogic = function () { this.props = {}; this.state = {}; };
+  DCLogic.prototype.setState = function (s) { this.state = Object.assign({}, this.state, s); schedule(); };
+  DCLogic.prototype.forceUpdate = function () { schedule(); };
+  var queued = false;
+  function schedule() { if (queued) return; queued = true; Promise.resolve().then(function () { queued = false; paint(); }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function look(path, scope) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, scope); }
+  function fill(str, scope) {
+    str = str.replace(/([\w-]+)="\{\{\s*([\w.$]+)\s*\}\}"/g, function (m, attr, path) {
+      var v = look(path, scope);
+      if (typeof v === 'function') { fns.push(v); var i = fns.length - 1; return attr === 'ref' ? 'data-ref="' + i + '"' : 'data-' + attr.toLowerCase() + '="' + i + '"'; }
+      return attr + '="' + esc(v) + '"';
+    });
+    return str.replace(/\{\{\s*([\w.$]+)\s*\}\}/g, function (m, path) { return esc(look(path, scope)); });
+  }
+  // patch the live DOM to match the new markup, keeping existing nodes (canvas, focus, hover)
+  function sync(a, b) {
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.parentNode.replaceChild(b.cloneNode(true), a); return; }
+    if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    if (a.nodeType !== 1) return;
+    var i, at;
+    for (i = a.attributes.length - 1; i >= 0; i--) { at = a.attributes[i].name; if (!b.hasAttribute(at)) a.removeAttribute(at); }
+    for (i = 0; i < b.attributes.length; i++) { at = b.attributes[i]; if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); }
+    var ac = a.childNodes, bc = b.childNodes, n = bc.length;
+    for (i = 0; i < n; i++) { if (i < ac.length) sync(ac[i], bc[i]); else a.appendChild(bc[i].cloneNode(true)); }
+    while (ac.length > n) a.removeChild(a.lastChild);
+  }
+  var first = true;
+  function paint() {
+    fns = [];
+    var vals = inst.renderVals();
+    var markup = template.replace(/<sc-for list="\{\{\s*(\w+)\s*\}\}"[^>]*>([\s\S]*?)<\/sc-for>/g, function (m, key, tpl) {
+      return (vals[key] || []).map(function (item) { return fill(tpl, Object.assign({}, vals, { item: item })); }).join('');
+    });
+    markup = fill(markup, vals);
+    if (first) { root.innerHTML = markup; first = false; }
+    else { var next = document.createElement('div'); next.innerHTML = markup; sync(root, (function () { var r = root.cloneNode(false); while (next.firstChild) r.appendChild(next.firstChild); return r; })()); }
+    root.querySelectorAll('[data-ref]').forEach(function (el) { fns[+el.getAttribute('data-ref')](el); });
+  }
+  // one delegated listener per event type, so handlers always come from the latest render
+  function handler(type) {
+    return function (e) {
+      var attr = 'data-on' + type, el = e.target;
+      if (type === 'mouseleave') { if (!(el && el.hasAttribute && el.hasAttribute(attr))) return; }
+      else { while (el && el !== root && !(el.hasAttribute && el.hasAttribute(attr))) el = el.parentNode; if (!el || el === root) return; }
+      var fn = fns[+el.getAttribute(attr)]; if (!fn) return;
+      fn({ currentTarget: el, target: e.target, clientX: e.clientX, clientY: e.clientY, preventDefault: function () { e.preventDefault(); }, stopPropagation: function () { e.stopPropagation(); } });
+    };
+  }
+  ['click', 'mousemove'].forEach(function (t) { root.addEventListener(t, handler(t)); });
+  root.addEventListener('mouseleave', handler('mouseleave'), true);
+  window.__boot = function (Component, tpl, props) {
+    template = tpl; inst = new Component(); inst.props = props;
+    var go = function () { paint(); if (inst.componentDidMount) inst.componentDidMount(); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+  };
+})();
+</script>
+<script>
+class Component extends DCLogic {
+  componentDidMount() {
+    var self = this;
+    this.t0 = performance.now(); this.hoverY = -1; this.hoverA = -1; this.hoverP = -1; this.pos = []; this.mx = 0; this.my = 0; this.g = 0;
+    this.P = this.papers(); this.A = this.authors(); this.snow = this.makeSnow();
+    this.al = [0, 0, 0, 0, 0, 0]; this.pa = this.P.map(function () { return 0.85; }); this.aa = this.A.map(function () { return 0; }); this.jn = this.A.map(function () { return 0; });
+    var sp = document.createElement('canvas'); sp.width = sp.height = 64; var gx = sp.getContext('2d'), rg = gx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    rg.addColorStop(0, 'rgba(43,100,137,0.5)'); rg.addColorStop(0.35, 'rgba(43,100,137,0.35)'); rg.addColorStop(1, 'rgba(43,100,137,0)'); gx.fillStyle = rg; gx.fillRect(0, 0, 64, 64); this.sprite = sp;
+    this.reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.stepEls = this.stepEls || [];
+    if (window.innerHeight > 2400) this.setStep(7);
+    else if ('IntersectionObserver' in window) {
+      this.io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) self.setStep(+e.target.getAttribute('data-step')); }); }, { rootMargin: '-50% 0px -50% 0px' });
+      this.stepEls.forEach(function (el) { if (el) self.io.observe(el); });
+    }
+    var tick = function (now) { self.frame(now); self.raf = requestAnimationFrame(tick); };
+    this.raf = requestAnimationFrame(tick);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); if (this.io) this.io.disconnect(); }
+  setStep(s) { if (this.num('step', -1) !== s) this.setState({ step: s }); }
+  stepRef(i) { var self = this; return function (el) { if (!el) return; self.stepEls = self.stepEls || []; self.stepEls[i] = el; if (self.io) self.io.observe(el); }; }
+  names() { return this.data().AU.map(function (a) { return a[1]; }); }
+  posOf(i) {
+    if (!this._pos) {
+      var A = this.A || (this.A = this.authors()), pos = [], disc = [], dir = [];
+      var AU = this.data().AU; A.forEach(function (a, k) { (AU[k][2] ? dir : disc).push(k); });
+      var spread = function (list, n0) {
+        var lab = list.filter(function (k) { return A[k].n >= 5; }), rest = list.filter(function (k) { return A[k].n < 5; }), N = list.length, slots = [];
+        for (var q = 0; q < N; q++) slots.push(-1);
+        lab.forEach(function (k, j) { var s = Math.round(j * N / lab.length); while (slots[s % N] >= 0) s++; slots[s % N] = k; });
+        var r = 0; for (var s = 0; s < N; s++) if (slots[s] < 0) slots[s] = rest[r++];
+        slots.forEach(function (k, s) { pos[k] = n0 + s; });
+      };
+      spread(disc, 0); spread(dir, 48); this._pos = pos;
+    }
+    return this._pos[i];
+  }
+  ang(i) { return -Math.PI / 2 + (this.posOf(i) + 1) * 2 * Math.PI / 64; }
+  tourList() { var A = this.A || []; return A.map(function (a, i) { return a.n >= 5 ? i : -1; }).filter(function (i) { return i >= 0; }); }
+  data() { return {"AU":[["David Sinton","D. Sinton",0,1,"Discover"],["Ali Shayesteh","A. Shayesteh",0,0,"Discover"],["Yimin Wu","Y. Wu",0,1,"Discover"],["Ted Sargent","T. Sargent",0,1,"Discover"],["Viola Birss","V. Birss",0,1,"Discover"],["Roham Dorakhan","R. Dorakhan",0,0,"Discover"],["Lei Wang","L. Wang",0,0,"Discover"],["Drew Higgins","D. Higgins",0,1,"Discover"],["Chengqian Wu","C. Wu",0,0,"Discover"],["Chandra Veer Singh","C. Singh",0,1,"Discover"],["Dwight Seferos","D. Seferos",0,1,"Discover"],["Aimy Bazylak","A. Bazylak",0,1,"Discover"],["Fatemeh Sadat Mousavizadeh Mojarad","F. Mojarad",0,0,"Discover"],["Sungjin Park","S. Park",0,0,"Discover"],["Curtis Berlinguette","C. Berlinguette",0,1,"Discover"],["Fatemeh Arabyarmohammadi","F. Arabyarmohammadi",0,0,"Discover"],["Alicia Battaglia","A. Battaglia",0,0,"Discover"],["Christine (Jialang) Li","C. Li",0,0,"Discover"],["Dr. Xue Yao","X. Yao",0,0,"Discover"],["Dr. Zahra Dijvejin","Z. Dijvejin",0,0,"Discover"],["Dr. Shao Ren","S. Ren",0,0,"Discover"],["Vasant Batta","V. Batta",0,0,"Discover"],["Dr. Amir Foroozan","A. Foroozan",0,0,"Discover"],["Zahra Teimouri","Z. Teimouri",0,0,"Discover"],["Sara Bouzidi","S. Bouzidi",0,0,"Discover"],["Dr. Lizhou Fan","L. Fan",0,0,"Discover"],["Tartela Alkayyali","T. Alkayyali",0,0,"Discover"],["Dr. Aida Farsi","A. Farsi",0,0,"Discover"],["Robert Ngunjuri","R. Ngunjuri",0,0,"Discover"],["Mengnan Zhu","M. Zhu",0,0,"Discover"],["Qian Sun","Q. Sun",0,0,"Discover"],["Gaopeng Jiang","G. Jiang",0,0,"Discover"],["Hafiz Ghulam Abbas","H. Abbas",0,0,"Discover"],["Aubry Williams","A. Williams",0,0,"Discover"],["Dr. Monika Stolar","M. Stolar",0,0,"Discover"],["Gisele Azimi","G. Azimi",0,1,"Discover"],["Shayan Angizi","S. Angizi",0,0,"Discover"],["Reem Jalab","R. Jalab",0,0,"Discover"],["Wei Wei","W. Wei",0,0,"Discover"],["Diego Van Der Biest","D. Van Der Biest",0,0,"Discover"],["Dr. Ahmed Ali","A. Ali",0,0,"Discover"],["Linke Huang","L. Huang",0,0,"Discover"],["Murat Kenez","M. Kenez",0,0,"Discover"],["Alexandre Tugirumubano","A. Tugirumubano",0,0,"Discover"],["Siyan Lu","S. Lu",0,0,"Discover"],["Dr. Zhiwen Chen","Z. Chen",0,0,"Discover"],["Michael Ross","M. Ross",1,1,"Direct"],["Christina Hoicka","C. Hoicka",1,1,"Direct"],["Cheryl Teelucksingh","C. Teelucksingh",1,1,"Direct"],["Kate Neville","K. Neville",1,1,"Direct"],["Laurel Besco","L. Besco",1,1,"Direct"],["Shardul Tiwari","S. Tiwari",1,0,"Direct"],["Tracey Galloway","T. Galloway",1,1,"Direct"],["Ryan Bullock","R. Bullock",1,1,"Direct"],["SiLang Huang","S. Huang",1,0,"Direct"],["Tabitha Elisha Evans","T. Evans",1,0,"Direct"],["Suzanne Chew","S. Chew",1,0,"Direct"],["Caitlyn Renowden","C. Renowden",1,0,"Direct"],["Nic Jekill","N. Jekill",1,0,"Direct"],["Lila Asher","L. Asher",1,0,"Direct"]],"PA":[[0,"j",[38,6,44,2],1,-1,"Catalyst design to improve C-C coupling","Cascade electrocatalysis via AgCu single atom alloy and Ag nanoparticles in CO2 electroreduction toward multicarbon products","Nature communications","Oct 5, 2023","Journal","https://doi.org/10.1038/s41467-023-41871-w",0,1,"Discover","1"],[0,"c",[21,11],0,-1,"Temperatures Effect on Carbonate Salt Production","Visualizing the Effect of Temperature on Carbonate Salt Production in CO2 Electrolysis","244th Electrochemical Society (ECS) Meeting, Gothenburg, Sweden","Oct 10, 2023","Conference","https://iopscience.iop.org/article/10.1149/MA2023-02472380mtgabs",0,1,"Discover","2"],[0,"c",[1,0],0,-1,"Enhanced CO₂ Electrolysis via Membranes","Utilizing direct membrane depostion to improve the perforamce of foward-bias bipolar membrane CO2 elctrolyzers","244th Electrochemical Society (ECS) Meeting, Gothenburg, Sweden","Oct 10, 2023","Conference","",0,1,"Discover","3"],[0,"o",[2],2,-1,"CO2 Conversion to Clean Fuels","This UWaterloo professor is converting carbon dioxide into clean fuels","BNN Bloomberg","Nov 3, 2023","Interview","",0,1,"Discover","4"],[0,"o",[2],2,-1,"Cost-Effective CO2 Fuel Production","Economical way to turn captured carbon into clean fuel developed by Waterloo researchers","CBC news","Nov 6, 2023","Interview","https://www.cbc.ca/news/canada/kitchener-waterloo/university-waterloo-carbon-capture-clean-fuel-technology-yimin-wu-1.7018064",0,1,"Discover","5"],[1,"c",[17,4],0,-1,"Optimizing N-Carbon for CO2 Reduction","Optimizing Structural Characteristics of N-Doped Carbon for Enhanced CO2RR Efficiency and Selectivity","CREATE ME2","Jan 5, 2024","Conference","",0,1,"Discover","6"],[1,"c",[12,4],1,-1,"N,S-Doped Carbons for CO2 Reduction","Novel Nitrogen and Sulfur Doped Colloid Imprinted Carbons (CICs) as Catalysts for Electrochemical CO2 Reduction","CREATE ME2","Jan 6, 2024","Conference","",0,1,"Discover","7"],[1,"c",[4,24],0,-1,"Perovskite Cathodes for Syngas","Metal Oxide Perovskite Cathodes for CO, H2 & Tunable Syngas Production","EFCF","Jan 7, 2024","Conference","",0,1,"Discover","8"],[1,"c",[24,4],0,-1,"Nanoparticles Boost CO2 Conversion","Deciphering the Benefits of Nanoparticle Exsolution in Transition Metal Doped and Undoped La0.3Ca0.7Fe0.7Cr0.3O3-δ Perovskites for CO2-CO Conversion in SOCs","EFCF","Jan 7, 2024","Conference","",0,1,"Discover","9"],[1,"j",[33,20,14],3,-1,"Electrochemical cement decarbonization","Electrolytic cement clinker precursor production sustained through orthogonalization of ion vectors","Energy & Environmental Science","Jan 29, 2024","Journal","https://doi.org/10.1039/D4EE04881D",0,1,"Discover","10"],[1,"j",[20,31,34,14],3,-1,"Limestone to Clinker via Electrolysis","Limestone conversion to cement clinker precursor in a zero-gap electrolyzer","ChemRxiv","Feb 20, 2024","Journal","https://doi.org/10.1021/jacs.5c02266",0,1,"Discover","11"],[1,"o",[47],5,-1,"Governance for Low-Emissions Power","To accelerate a transition to low-emissions electricity, Canada should look to governance innovation","The Hill Times","Feb 28, 2024","Report or brief","https://www.hilltimes.com/story/2024/02/28/to-accelerate-a-transition-to-low-emissions-electricity-canada-should-look-to-governance-innovation/412780/",0,1,"Direct","47"],[1,"j",[26,15,5,1,11,3,0],2,-1,"Making CO-to-Ethylene Profitable","Pathways to profitability for carbon monoxide electroreduction to ethylene","Joule","Mar 7, 2024","Journal","https://doi.org/10.1016/j.joule.2024.02.014",1,3,"Discover","12"],[1,"j",[1,3,0],6,0,"Review of CO2 Electrolyzers","CO2 Electrolyzers","Chemical Reviews","Mar 22, 2024","Journal","https://doi.org/10.1021/acs.chemrev.3c00206",1,2,"Discover","13"],[1,"c",[4],2,-1,"Carbon Catalysts for Energy Systems","Carbon-Based Supports and Catalysts for Electrochemical Energy Storage and Conversion Applications","American Chemical Society","Apr 24, 2024","Conference","",0,1,"Discover","14"],[1,"c",[58],5,-1,"Governance Models for Community Energy","Effective Governance Models for Community Based Renewable Energy","People, Place, and the Planet Conference","May 2, 2024","Conference","",0,0,"","48"],[1,"c",[4,24],0,-1,"Perovskite Cathodes for Syngas","Metal Oxide Perovskite Cathodes for CO, H2 & Tunable Syngas Production","High Temperature Energy Conversion Telluride Science Workshop","May 5, 2024","Conference","",0,1,"Discover","15"],[1,"c",[4,17,12],2,-1,"Mesoporous Carbons for O2/CO2","Using mesoporous carbons in the electrocatalysis of O2 and CO2 reduction","Canadian Catalysis Symposium","May 13, 2024","Conference","",0,1,"Discover","16"],[1,"c",[27,43,21,11],0,-1,"Compression Effects in CO2 Electrolyzers","Revealing the Effect of Compression on Carbonate Salt Precipitation in Alkaline Zero-Gap CO2 Electrolyzers","CSME / CFD Canada Joint Conference","May 26, 2024","Conference","",0,1,"Discover","17"],[1,"c",[4,17,12],0,-1,"Carbon Electrocatalysts for Energy","Development of Carbon-based Electrocatalysts for Use in Energy Storage and Conversion Devices","CSSC 2024","Jun 19, 2024","Conference","",0,1,"Discover","18"],[2,"j",[6,18,9,2],1,-1,"Engineered Cu2O for C2+ CO2R","Interface engineering and oxygen vacancies derived from plasma-treated Cu2O synergistically enhancing electrocatalytic CO2-to-C2+ conversion","Journal of Materials Chemistry A","Jul 16, 2024","Journal","https://doi.org/10.1039/D4TA03492A",1,2,"Discover","19"],[2,"c",[22,37,29,7],2,-1,"CO2-to-Fuels: Catalyst Degradation","Electrochemical Conversion of Carbon Dioxide into Fuels: Characterization of Catalyst/Electrode Properties & Degradation Mechanisms","Gordon Research Conference & Seminars – Green Chemistry","Jul 27, 2024","Conference","",0,1,"Discover","20"],[2,"o",[46],5,-1,"Isolated Power Systems (Alaska)","Isolated power systems integration","Arctic Remote Energy Networks Academy - Alaska Fairbanks","Jul 28, 2024","Other","",0,1,"Direct","49"],[2,"j",[16,10],0,-1,"Mussel-Inspired Binders for Electrodes","Mussel-Inspired Polymer Binders for Organic Electrodes","Small","Aug 14, 2024","Journal","https://doi.org/10.1002/smll.202405118",0,1,"Discover","21"],[2,"o",[49,48,7],5,-1,"Supporting the City of Hamilton's community energy and emissions plan","Supporting the City of Hamilton's community energy and emissions plan","","Aug 14, 2024","Other","",2,3,"Direct + Discover","66"],[2,"c",[27,21,11],0,-1,"Over-Compression in GDEs","Over-compression of gas diffusion electrodes in alkaline zero-gap carbon dioxide electrolyzers","2024 Canadian Light Source Annual Users’ Meeting","Aug 18, 2024","Conference","",0,1,"Discover","22"],[2,"j",[6,45,41,9,2],1,-1,"Stabilized Cu for CO2→Ethylene","Stabilized Cuδ+-OH species on in situ reconstructed Cu nanoparticles for CO2-to-C2H4 conversion in neutral media","Nature Communications","Aug 29, 2024","Journal","https://doi.org/10.1038/s41467-024-52004-2",1,2,"Discover","23"],[2,"j",[6,18,9,2],0,-1,"Active Sites for CO2→C2+","Revealing Real Active Sites in Intricate Grain Boundaries Assemblies on Electroreduction of CO2 to C2+ Products","Advanced Energy Materials","Sep 2, 2024","Journal","https://doi.org/10.1002/aenm.202402636",1,2,"Discover","24"],[2,"c",[42,35],6,1,"TEA of CO2 Conversion","Technoeconomic Analysis and Process Modeling of Electrochemical CO2 Conversion Systems","Canadian Society for Chemical Engineering","Sep 10, 2024","Conference","",0,1,"Discover","25"],[2,"o",[22,51,50,7],6,2,"Converting CO₂ Emissions to Fuel","Out of thick air: Converting carbon emissions to fuel","Policy Options","Sep 12, 2024","Report or brief","https://policyoptions.irpp.org/magazines/september-2024/carbon-recycling-conversion",2,2,"Direct + Discover","50"],[2,"j",[1,26,5,15,25,13,3,0],2,-1,"Efficient Ethanol from CO2","Carbon- and energy-efficient ethanol electrosynthesis via interfacial cation enrichment","Nature Synthesis","Oct 4, 2024","Journal","https://doi.org/10.1038/s44160-024-00662-x",1,2,"Discover","26"],[2,"c",[27,21,11],0,-1,"GDE Deformation in CO2 Cells","Heterogeneous Gas Diffusion Electrode Deformation in Anion Exchange Membrane CO2 Electrolyzers","75th Annual Meeting of the International Society of Electrochemistry","Oct 23, 2024","Conference","",0,1,"Discover","27"],[2,"c",[12,17,4],1,-1,"N / N–S CICs for CO2R","Novel Nitrogen and N-Sulfur-Doped Colloid Imprinted Carbons (CICs) as Catalysts for Electrochemical CO2 Reduction","PRIME ECS 2024","Oct 24, 2024","Conference","",0,1,"Discover","28"],[2,"o",[22,7],2,-1,"Making Energy from CO2","How we can make energy from carbon dioxide","This Could Change Everything Podcast","Oct 29, 2024","Other","",0,1,"Discover","29"],[2,"j",[5,32,1,13,0,3],2,-1,"Co-electroreduction of CO and glyoxal promotes C3 products","Co-electroreduction of CO and glyoxal promotes C3 products","Nature Chemistry","Nov 4, 2024","Journal","https://doi.org/10.1038/s41557-025-01985-8",1,2,"Discover","72"],[2,"o",[46],5,-1,"Isolated Power Systems (Iqaluit/Greenland)","Isolated power systems integration","Arctic Remote Energy Networks Academy - Iqaluit, Nunavut, Canada; Nuuk, Greenland","Nov 10, 2024","Other","",0,1,"Direct","51"],[2,"j",[6,18,9,2],0,-1,"CuAg Systems for CO2→CH4","Enhanced CO2-to-CH4 conversion via grain boundary oxidation effect in CuAg systems","Chemical Engineering Journal","Nov 15, 2024","Journal","https://doi.org/10.1016/j.cej.2024.156728",1,2,"Discover","30"],[2,"j",[5,13,1,15,8,3,0],1,-1,"Accelerated discovery of multi-element CO2 electrocatalysts with human-in-the-loop","Accelerated discovery of multi-element CO2 electrocatalysts with human-in-the-loop","Joule","Nov 21, 2024","Journal","https://doi.org/10.1016/j.joule.2025.102213",1,2,"Discover","74"],[2,"j",[25,13,1,5,0,3],1,-1,"Cu Sites for Acid CO2R","Atomic-level Cu active sites enable energy-efficient CO2 electroreduction to multi-carbon products in strong acid","Nature Synthesis","Nov 26, 2024","Journal","https://doi.org/10.1038/s44160-024-00689-0",1,2,"Discover","31"],[2,"c",[46],5,-1,"De-Risking Clean Energy O&M","De-risking energy project operations and maintenance with collaborators","Indigenous Clean Energy: The Gathering","Nov 29, 2024","Conference","",0,1,"Direct","52"],[2,"c",[8,0],1,-1,"Anodic Upgrading for Epoxidation","Leveraging the potential of anodic upgrading for direct olefin electro-epoxidation using supported catalysts","27th Canadian Symposium on Catalysis","Dec 5, 2024","Conference","",0,1,"Discover","32"],[3,"j",[16,10],0,-1,"Azo-POP Cathodes for Li-Ion","Composites of azo-linked pyrene-tetraone porous organic polymers as cathodes for lithium-ion batteries","RSC Applied Polymers","Jan 3, 2025","Journal","https://doi.org/10.1039/D4LP00320A",0,1,"Discover","33"],[3,"c",[46],4,-1,"Engaging Indigenous Communities on Energy","Engagement with Canadian Indigenous Communities","Nordic Hydrogen Valleys","Jan 22, 2025","Conference","",0,1,"Direct","53"],[3,"j",[33,20,14],3,-1,"Electrolytic Clinker (2025)","Electrolytic cement clinker precursor production sustained through orthogonalization of ion vectors","Energy & Environmental Science","Jan 29, 2025","Journal","https://doi.org/10.1039/D4EE04881D",0,1,"Discover","34"],[3,"o",[55],6,3,"Co-Producing Climate Knowledge (3MT)","Transdisciplinary Research Teams Co-Produce Essential Climate Knowledge and Solutions","3 Minute Thesis Competition, UWinnipeg","Mar 1, 2025","Other","",0,0,"","54"],[3,"c",[59,53],4,-1,"Energy Efficiency & Indigenous Rights (MB)","Energy Efficiency Programming and Indigenous Rights in Manitoba, Canada","Manitoba Planning Association","Mar 5, 2025","Conference","",0,1,"Direct","55"],[3,"c",[46],5,-1,"Old Crow Solar: Best Practices","The Old Crow Solar Project and Best Practices for Clean Energy Projects","Assembly of First Nations Natural Resources National Forum","Mar 12, 2025","Conference","",0,1,"Direct","56"],[3,"c",[47],5,-1,"Energy Governance in the North","Energy Governance in the North","Pembina Renewables in Remote Communities","Mar 25, 2025","Conference","",0,1,"Direct","57"],[3,"c",[],6,4,"Yukon Regional Discussion","Yukon Regional Discussion","Pembina Renewables in Remote Communities","Mar 25, 2025","Conference","",0,0,"","58"],[3,"c",[46],5,-1,"Utility Panel: Integrating Renewables","Utility Panel Session: Integrating Renewable Energy","Pembina Renewables in Remote Communities","Mar 25, 2025","Conference","",0,1,"Direct","59"],[3,"c",[],4,-1,"Capacity Building for Community Energy","Capacity Building & Empowering Community Involvement in the Clean Energy Transition","Pembina Renewables in Remote Communities","Mar 25, 2025","Conference","",0,0,"","60"],[3,"c",[],6,4,"Film: Old Crow a Philosophy","Movie screening: Old Crow a Philosophy","Pembina Renewables in Remote Communities","Mar 25, 2025","Conference","",0,0,"","61"],[3,"c",[48],4,-1,"Community Engagement & Carbon Conversion","Community Engagement and the Development of the Carbon Conversion Technology: The Case of Hamilton, Ontario (Canada)","American Association of Geographers","Mar 28, 2025","Conference","",0,1,"Direct","62"],[3,"c",[12,39,40,4],1,-1,"Urea-Treated Carbons for CO2R","CO₂ Reduction at Urea-Treated Mesoporous Carbon Electrocatalysts","247th ECS Meeting","May 20, 2025","Conference","",0,1,"Discover","35"],[3,"j",[10],0,-1,"In-Situ Azo Cathodes for Zn-Ion","In Situ Electrochemical Polymerization of Nitro Compounds into Azo Cathodes: A Promising Strategy for Aqueous Zinc-Ion Batteries","ACS Applied Materials & Interfaces","May 25, 2025","Journal","https://doi.org/10.1021/acsami.5c03148",0,1,"Discover","36"],[3,"j",[1,13,5,3,0],6,5,"Scaled CO-to-Alcohols","Scaled CO Electroreduction to Alcohols","Nature Communications","May 29, 2025","Journal","https://doi.org/10.1038/s41467-025-59180-9",1,2,"Discover","37"],[3,"j",[16,10],0,-1,"Bio-Derived Zn-Ion Electrodes","Bio-Derived Electrodes Based on a Vitamin K Cathode Material and a Mussel-Inspired Binder for Sustainable Aqueous Zinc-Ion Batteries","ACS Sustainable Chemistry & Engineering","Jun 10, 2025","Journal","https://doi.org/10.1021/acssuschemeng.4c10684",0,1,"Discover","38"],[3,"j",[56],4,-1,"Country Food & Co-Management","When a fish is not just a fish: sharing country food as communicative practice in co-management","Polar Geography","Jun 17, 2025","Journal","https://doi.org/10.1080/1088937X.2025.2477750",0,0,"","63"],[3,"j",[6,2],6,5,"Advancing electrocatalytic CO2 reduction: key strategies for scaling up to industrial applications","Advancing electrocatalytic CO2 reduction: key strategies for scaling up to industrial applications","Nanoscale","Jun 23, 2025","Journal","https://doi.org/10.1039/D5NR01624J",0,1,"Discover","67"],[4,"j",[0],0,-1,"Durable High-Rate CO Electrolysis","Enduring CO electrolysis with ampere-level reaction rates using nickel-doped iridium catalysts","Journal of the American Chemical Society","Jul 15, 2025","Journal","https://doi.org/10.1021/jacs.5c06853",0,1,"Discover","39"],[4,"j",[16,10],0,-1,"Stable Organic Zn-Ion Batteries","Stable, high-rate, organic zinc-ion batteries accomplished using an ion-conducting marine-inspired binder","EES Batteries","Jul 15, 2025","Journal","https://doi.org/10.1039/D5EB00125K",0,1,"Discover","40"],[4,"j",[20,31,34,14],3,-1,"Zero-Gap Electrolyzer for Clinker","Limestone Conversion to Cement Clinker Precursor in a Zero-Gap Electrolyzer","Journal of the American Chemical Society","Jul 28, 2025","Journal","https://doi.org/10.1021/jacs.5c02266",0,1,"Discover","41"],[4,"j",[25,5,0,3],1,-1,"Cu Catalysts for CO→Acetate","High-Nuclearity Copper Molecular Catalysts for Electrocatalytic CO-to-Acetate Conversion","Journal of the American Chemical Society","Aug 19, 2025","Journal","https://doi.org/10.1021/jacs.5c08144",1,2,"Discover","42"],[4,"j",[47],6,3,"Place-Based Energy Geographies","Place-based approaches to develop the foundations and diversities of energy geographies","Dialogues in Human Geography","Aug 21, 2025","Journal","https://doi.org/10.1177/20438206251371225",0,1,"Direct","64"],[4,"j",[51,49,47,48,50,54,57,52],6,2,"From Capture to Conversion (Review)","From Capture to Conversion: A Critical Review of the Development of Carbon Capture Conversion and Utilization Technology","Environment and Society","Sep 1, 2025","Journal","https://doi.org/10.3167/ares.2025.160109",1,5,"Direct","65"],[4,"j",[6,8,2],1,-1,"Microdomain tandem catalysis for efficient CO2-to-C2+ conversion at industrial current densities","Microdomain tandem catalysis for efficient CO2-to-C2+ conversion at industrial current densities","Journal of Colloid and Interface Science","Sep 8, 2025","Journal","https://doi.org/10.1016/j.jcis.2025.138975",0,1,"Discover","68"],[4,"j",[15,1,5,26,3,0],0,-1,"Voltage in CO2 Electrolyzers","Voltage distribution within carbon dioxide reduction electrolysers","Nature Sustainability","Sep 22, 2025","Journal","https://doi.org/10.1038/s41893-025-01643-4",1,2,"Discover","43"],[4,"c",[29,23,36,7],6,6,"Oxyfluoride Cathodes with Exsolution","Perovskite Oxyfluoride Cathode with Controlled Metal Alloy Nanoparticle Exsolution for Solid Oxide Fuel Cells","248th ECS Meeting","Oct 13, 2025","Conference","",0,1,"Discover","44"],[4,"c",[8,19,32,0],2,-1,"Local CO/CO2 for Ethanol","Tailoring CO and CO2 Availability in the Local Environment for Selective Ethanol Electrosynthesis from CO2","248th ECS Meeting","Oct 13, 2025","Conference","",0,1,"Discover","45"],[4,"j",[],3,-1,"Low-emission cement clinker precursor production, enabled by electrolytic extraction of calcium from waste cement","Low-emission cement clinker precursor production, enabled by electrolytic extraction of calcium from waste cement","Nature communications","Oct 21, 2025","Journal","https://doi.org/10.1038/s41467-025-64339-5",0,0,"","69"],[4,"j",[5,23,30,19,28,1,7,3,0],2,-1,"C3+ from CO2 via Ni Nanoislands","Direct Electrosynthesis of C3+ Hydrocarbons from CO2 via Size Controlled Nickel Nanoislands on a Carbon Support","Journal of the American Chemical Society","Oct 24, 2025","Journal","https://doi.org/10.1021/jacs.5c12052",1,3,"Discover","46"],[4,"j",[5,23,30,19,28,1,7,3,0],0,-1,"Direct Electrosynthesis of C3+ Hydrocarbons from CO2 via Size Controlled Nickel Nanoislands on a Carbon Support","Direct Electrosynthesis of C3+ Hydrocarbons from CO2 via Size Controlled Nickel Nanoislands on a Carbon Support","Journal of the American Chemical Society","Oct 24, 2025","Journal","https://doi.org/10.1021/jacs.5c12052",1,3,"Discover","70"],[4,"j",[6,18,8,9,0,2],1,-1,"Hydroxyl-mediated interfacial oxophilicity engineering for efficient CO2-to-C2+ oxygenates conversion at industrial current densities","Hydroxyl-mediated interfacial oxophilicity engineering for efficient CO2-to-C2+ oxygenates conversion at industrial current densities","Applied Catalysis B: Environment and Energy","Oct 28, 2025","Journal","https://doi.org/10.1016/j.apcatb.2025.126133",1,3,"Discover","71"],[4,"j",[6,8,2],2,-1,"Grain Boundary-Engineered Cu2O for Selective CO2-to-Acetate Conversion","Grain Boundary-Engineered Cu2O for Selective CO2-to-Acetate Conversion","Energy & Fuels","Nov 20, 2025","Journal","https://doi.org/10.1021/acs.energyfuels.5c05105",0,1,"Discover","73"],[4,"j",[22,19,1,7,0],1,-1,"Efficient amino-acid-based reactive capture of CO2 via nickel molecular catalyst","Efficient amino-acid-based reactive capture of CO2 via nickel molecular catalyst","Nature communications","Nov 24, 2025","Journal","https://doi.org/10.1038/s41467-025-65331-9",1,2,"Discover","75"],[5,"j",[],0,-1,"Confinement Reconstruction Unlocks Stable Ru Single Atom-Doped IrOx Anodes for Long-Term High-Rate CO2 Electrolysis","Confinement Reconstruction Unlocks Stable Ru Single Atom-Doped IrOx Anodes for Long-Term High-Rate CO2 Electrolysis","ACS Catalysis","Jan 5, 2026","Journal","https://doi.org/10.1021/acscatal.5c06756",0,0,"","76"]],"SC":["Electrolyzer optimization","Catalyst design","Optimizing C2+ production","Cement electrolyzer","Community & rights","Energy & governance"],"SCF":["Electrolyzer optimization","Catalyst design","Optimizing C2+ production","Cement electrolyzer","Community engagement & rights","Energy systems & governance"],"MI":["CCCUS review","Technoeconomic Analysis","Carbon conversion & CCUS","Transdisciplinary & place-based research","Community energy transition","Scaling electrolyzer","Solid oxide electrolyzer"]}; }
+  papers() {
+    return this.data().PA.map(function (q, i) { return { id: i, y: q[0], type: q[1], au: q[2], na: q[2].length, k: q[3], mi: q[4], title: q[5], full: q[6], venue: q[7], date: q[8], rtype: q[9], link: q[10], cat: q[11], npi: q[12], teams: q[13], m: (i * 0.6180339887) % 1 }; });
+  }
+  authors() {
+    var P = this.P || this.papers();
+    var AUF = this.data().AU.map(function (a) { return a[0]; });
+    return this.names().map(function (nm, i) {
+      var mine = P.filter(function (p) { return p.au.indexOf(i) >= 0; }), co = {}, ys = mine.map(function (p) { return p.y; });
+      mine.forEach(function (p) { p.au.forEach(function (j) { if (j !== i) co[j] = 1; }); });
+      return { name: nm, full: AUF[i], n: mine.length, co: Object.keys(co).length, y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) };
+    });
+  }
+  makeSnow() {
+    var a = 42, out = [];
+    function r() { a = (a * 16807) % 2147483647; return a / 2147483647; }
+    for (var i = 0; i < 70; i++) out.push({ x: r() * 772, y: r() * 772, r: 0.6 + r() * 1.3, v: 7 + r() * 16, ph: r() * 6.28, a: 0.1 + r() * 0.25 });
+    return out;
+  }
+  scol(k) { return '#2B6489'; }
+  rgb(hex) {
+    var h = String(hex || '#1D3A52').replace('#', '');
+    if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+    var n = parseInt(h.slice(0, 6), 16);
+    return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255);
+  }
+  num(k, d) { return this.state && typeof this.state[k] === 'number' ? this.state[k] : d; }
+  frame(now) {
+    var el = this.el;
+    if (!el || !el.getContext || !el.isConnected) return;
+    var motion = (this.props.motion ?? true) && !this.reduce;
+    var t = motion ? (now - this.t0) / 1000 : 60;
+    var step = this.num('step', 0), G = Math.min(6, step);
+    var dt = Math.min(0.5, Math.max(0, (now - (this.lastNow || now)) / 1000)); this.lastNow = now;
+    this.g = motion ? this.g + (G - this.g) * (1 - Math.exp(-dt * 2.6)) : G;
+    if (Math.abs(G - this.g) < 0.002) this.g = G;
+    var sel = this.num('sel', -1), selS = this.num('selS', -1), pin = this.num('author', -1), act = pin; this.selS = selS; this.selC = this.num('selC', -1); this.focusP = this.hoverP >= 0 ? this.hoverP : this.num('selP', -1);
+    if (act < 0) act = this.hoverA;
+    if (act < 0 && motion && step === 7 && this.hoverY < 0 && this.focusP < 0 && sel < 0 && selS < 0 && this.selC < 0) { var tl = this.tourList(); if (tl.length) act = tl[Math.floor(t / 3.2) % tl.length]; }
+    this.draw(el, t, this.props.ink ?? '#1D3A52', sel, act, motion, step);
+    if (this.num('act', -9) !== act) this.setState({ act: act });
+  }
+  draw(el, t, ink, sel, act, motion, step) {
+    var S = 772, ctx = el.getContext('2d');
+    ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, S, S);
+    var P = this.P, A = this.A, C = [5, 15, 21, 18, 16, 1], YL = ['H2 2023', 'H1 2024', 'H2 2024', 'H1 2025', 'H2 2025', 'H1 2026'];
+    var nodes = [72, 102, 133, 163, 194, 224], cx = S / 2, cy = S / 2, T60 = Math.PI / 3, c = this.rgb(ink), self = this, RA = 300, g = this.g;
+    function cl(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    function eo(v) { v = cl(v); return 1 - Math.pow(1 - v, 3); }
+    function back(v) { v = cl(v); var k = 1.70158; return 1 + (k + 1) * Math.pow(v - 1, 3) + k * Math.pow(v - 1, 2); }
+    function st(al) { return 'rgba(' + c + ',' + al + ')'; }
+    function ln(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+    function hex(x, y, rr, rot) { ctx.beginPath(); for (var i = 0; i < 6; i++) { var an = rot + i * T60; if (i) ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); else ctx.moveTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } ctx.closePath(); }
+    function tb(x1, y1, x2, y2, w1, w2) { var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; ctx.beginPath(); ctx.moveTo(x1 + nx * w1, y1 + ny * w1); ctx.lineTo(x2 + nx * w2, y2 + ny * w2); ctx.lineTo(x2 - nx * w2, y2 - ny * w2); ctx.lineTo(x1 - nx * w1, y1 - ny * w1); ctx.closePath(); ctx.fill(); }
+    function bpY(y) { return eo((g - y - 0.4) / 0.6); }
+    // spine follows the scroll position
+    var knots = [44, 88, 118, 148, 178, 208, 274], gi = cl(g / 6) * 6, kk = Math.min(5, Math.floor(gi)), L = knots[kk] + (knots[kk + 1] - knots[kk]) * (gi - kk);
+    var hy = this.hoverY, k2 = motion ? 0.12 : 1, cur = step >= 1 && step <= 6 ? step - 1 : -1;
+    for (var q = 0; q < 6; q++) {
+      var tg = sel >= 0 ? (q === sel ? 1 : 0.14) : hy >= 0 ? (q === hy ? 1 : 0.35) : act >= 0 ? 0.5 : cur >= 0 ? (q === cur ? 1 : 0.6) : 0.75 + q * 0.05;
+      this.al[q] += (tg - this.al[q]) * k2;
+    }
+    P.forEach(function (p) {
+      var inY = (sel >= 0 ? p.y === sel : hy >= 0 ? p.y === hy : true) && (self.selS < 0 || p.k === self.selS) && (self.selC < 0 || p.cat === self.selC), mine = act >= 0 && p.au.indexOf(act) >= 0;
+      var tg = p.id === self.focusP ? 1 : self.focusP >= 0 ? 0.3 : act >= 0 ? (mine && inY ? 1 : 0.22) : inY ? (cur >= 0 && p.y !== cur ? 0.7 : 0.95) : 0.12;
+      self.pa[p.id] += (tg - self.pa[p.id]) * k2;
+    });
+    A.forEach(function (a, i) {
+      self.aa[i] += ((i === act ? 1 : 0) - self.aa[i]) * k2;
+      self.jn[i] += ((a.y0 <= g - 0.7 ? 1 : 0) - self.jn[i]) * (motion ? 0.08 : 1);
+    });
+    var gl = 0.07 + (motion ? 0.02 * Math.sin(t * 0.8) : 0);
+    var gr0 = ctx.createRadialGradient(cx, cy, 30, cx, cy, 360); gr0.addColorStop(0, st(gl * 0.5)); gr0.addColorStop(1, st(0)); ctx.fillStyle = gr0; ctx.fillRect(0, 0, S, S);
+    this.snow.forEach(function (p) {
+      var yv = (p.y + p.v * t) % (S + 10) - 5, xv = p.x + Math.sin(t * 0.5 + p.ph) * 8;
+      ctx.fillStyle = st(p.a * 0.45); ctx.beginPath(); ctx.arc(xv, yv, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    var rot = motion ? t * 0.02 : 0;
+    ctx.lineWidth = 1;
+    for (var ry = 0; ry < 6; ry++) {
+      if (bpY(ry) <= 0) continue;
+      var lit = ry === sel || (sel < 0 && ry === hy) || (sel < 0 && hy < 0 && act < 0 && ry === cur);
+      ctx.setLineDash(lit ? [] : [2, 5]); ctx.strokeStyle = lit ? 'rgba(43,100,137,0.45)' : st(0.07);
+      hex(cx, cy, nodes[ry], -Math.PI / 2 + rot); ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    var pos = self.pos = [], glows = [], pulse = motion ? 0.75 + 0.25 * Math.sin(t * 3) : 1;
+    for (var k = 0; k < 6; k++) {
+      var an0 = -Math.PI / 2 + k * T60 + rot, ca0 = Math.cos(an0), sa0 = Math.sin(an0);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(an0);
+      ctx.beginPath(); ctx.moveTo(40, -2.3); ctx.lineTo(Math.max(42, L - 9), -0.9); ctx.lineTo(L, 0); ctx.lineTo(Math.max(42, L - 9), 0.9); ctx.lineTo(40, 2.3); ctx.closePath();
+      ctx.fillStyle = st(0.14); ctx.fill(); ctx.strokeStyle = st(act >= 0 || sel >= 0 ? 0.45 : 0.85); ctx.lineWidth = 1; ctx.stroke();
+      ctx.lineWidth = 1; ctx.strokeStyle = st(0.6);
+      [[240, 10], [254, 7], [266, 4.5]].forEach(function (q) { var gq = eo((L - q[0]) / 12); if (gq <= 0) return; [-1, 1].forEach(function (s) { ln(q[0], 0, q[0] + Math.cos(s * T60) * q[1] * gq, Math.sin(s * T60) * q[1] * gq); }); });
+      for (var y = 0; y < 6; y++) {
+        var bp = bpY(y);
+        if (bp <= 0) continue;
+        var r = nodes[y], full = 8 + C[y] * 2.9, b = full * bp, m = self.al[y];
+        var list = P.filter(function (p) { return p.y === y; });
+        [-1, 1].forEach(function (s) {
+          var dx = Math.cos(s * T60), dy = Math.sin(s * T60);
+          ctx.fillStyle = st(0.9 * m); tb(r, 0, r + dx * b, dy * b, 1.5, 0.35);
+          list.forEach(function (p, i) {
+            var f = 0.14 + 0.82 * (i + 0.5) / list.length, pop = (bp - f) / 0.16;
+            if (pop <= 0) return;
+            var pa = self.pa[p.id], pb = back(pop);
+            var px = r + dx * full * f, py = dy * full * f;
+            var side = i % 2 ? 1 : -1, ta = s * (T60 + side * T60), tl = (4.5 + (i % 3) * 3) * (1 - 0.25 * f) * pb;
+            var ex = px + Math.cos(ta) * tl, ey = py + Math.sin(ta) * tl;
+            var tw = motion ? 0.8 + 0.2 * Math.sin(t * 2.1 + p.m * 40 + k * 1.3) : 1;
+            ctx.strokeStyle = st(0.55 * pa); ctx.lineWidth = 0.7; ln(px, py, ex, ey);
+            var cs = (1.4 + Math.min(p.na, 6) * 0.45) * Math.min(pb, 1.15);
+            var pc = st(pa * tw);
+            if (p.type === 'o') { ctx.fillStyle = pc; ctx.beginPath(); ctx.arc(ex, ey, cs * 0.62, 0, Math.PI * 2); ctx.fill(); }
+            else { hex(ex, ey, cs, Math.PI / 6); if (p.type === 'j') { ctx.fillStyle = pc; ctx.fill(); } else { ctx.strokeStyle = pc; ctx.lineWidth = 1.1; ctx.stroke(); } }
+            if (p.cat === 2) {
+              var sp = motion ? t * 0.6 : 0, r0 = cs + 1.2, r1 = cs + 6.5 + (motion ? 0.8 * Math.sin(t * 2.4) : 0);
+              ctx.strokeStyle = st(pa); ctx.lineWidth = 0.9;
+              for (var q4 = 0; q4 < 6; q4++) { var a4 = sp + q4 * T60, c4 = Math.cos(a4), s4 = Math.sin(a4); ln(ex + c4 * r0, ey + s4 * r0, ex + c4 * r1, ey + s4 * r1);
+                var bm = r0 + (r1 - r0) * 0.6, bl = 1.8; ln(ex + c4 * bm, ey + s4 * bm, ex + c4 * bm + Math.cos(a4 + 0.9) * bl, ey + s4 * bm + Math.sin(a4 + 0.9) * bl); ln(ex + c4 * bm, ey + s4 * bm, ex + c4 * bm + Math.cos(a4 - 0.9) * bl, ey + s4 * bm + Math.sin(a4 - 0.9) * bl); }
+              if (pa > 0.5) glows.push([k, ex, ey, cs + 2.5, pa]);
+            }
+            if (pb > 0.5) pos.push([cx + ex * ca0 - ey * sa0, cy + ex * sa0 + ey * ca0, p.id]);
+            if ((act >= 0 || p.id === self.focusP) && pa > 0.5) glows.push([k, ex, ey, cs, pa]);
+          });
+        });
+      }
+      var tipG = eo((L - 264) / 10);
+      if (tipG > 0) { ctx.strokeStyle = st(0.75); ctx.lineWidth = 1.1; hex(278, 0, 4 * tipG, 0); ctx.stroke(); }
+      ctx.restore();
+    }
+    if (glows.length) {
+      ctx.save(); ctx.globalCompositeOperation = 'multiply';
+      glows.forEach(function (gw) {
+        var an = -Math.PI / 2 + gw[0] * T60 + rot, ca = Math.cos(an), sa = Math.sin(an);
+        var x = cx + gw[1] * ca - gw[2] * sa, y = cy + gw[1] * sa + gw[2] * ca, R = (gw[3] * 2.4 + 3.5) * pulse;
+        ctx.globalAlpha = Math.min(1, (gw[4] - 0.4) * 1.4) * 0.45; ctx.drawImage(self.sprite, x - R, y - R, R * 2, R * 2);
+      });
+      ctx.restore();
+    }
+    hex(cx, cy, 40, -Math.PI / 2 + rot); ctx.fillStyle = '#E3ECF3'; ctx.fill(); ctx.strokeStyle = st(0.7); ctx.lineWidth = 1.3; ctx.stroke();
+    hex(cx, cy, 33, -Math.PI / 2 + rot); ctx.strokeStyle = st(0.18); ctx.lineWidth = 1; ctx.stroke();
+    var shown = 0; P.forEach(function (p) { if (bpY(p.y) > 0.5) shown++; });
+    var selS0 = this.selS, selC0 = this.selC, nF = P.filter(function (p) { return (sel < 0 || p.y === sel) && (selS0 < 0 || p.k === selS0) && (selC0 < 0 || p.cat === selC0); }).length;
+    var big = act >= 0 ? A[act].n : (sel >= 0 || selS0 >= 0 || selC0 >= 0) ? nF : shown, small = act >= 0 ? 'PAPERS' : sel >= 0 ? 'IN ' + YL[sel].toUpperCase() : big === 1 ? 'PAPER' : 'PAPERS';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#10202E'; ctx.font = "400 26px Newsreader, Georgia, serif"; ctx.fillText(String(big), cx, cy + 5);
+    ctx.fillStyle = '#2B6489'; ctx.font = "500 8.5px 'IBM Plex Mono', monospace"; ctx.fillText(small, cx, cy + 18);
+    // the people ring: everyone has a dot, people join as they first publish
+    var ringIn = eo(g / 0.8);
+    if (ringIn > 0) {
+      ctx.strokeStyle = st(0.08 * ringIn); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, RA, 0, Math.PI * 2); ctx.stroke();
+      A.forEach(function (a, i) {
+        var jn = self.jn[i], ap = ringIn * (0.25 + 0.75 * jn);
+        var an = self.ang(i), ca = Math.cos(an), sa = Math.sin(an), x = cx + ca * RA, y = cy + sa * RA, h = self.aa[i];
+        var hs = (1.5 + a.n * 0.16) * (0.5 + 0.5 * jn) * (1 + 0.35 * h);
+        if (h > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = h; var R = 16 * pulse; ctx.drawImage(self.sprite, x - R, y - R, R * 2, R * 2); ctx.restore(); }
+        hex(x, y, hs, 0); ctx.fillStyle = h > 0.05 ? 'rgba(43,100,137,' + (0.6 + 0.4 * h) + ')' : st(0.6 * ap); ctx.fill();
+        if (a.n >= 5 && jn > 0.05) {
+          ctx.save(); ctx.translate(x, y);
+          var right = ca >= -0.01; ctx.rotate(right ? an : an + Math.PI);
+          ctx.font = (h > 0.5 ? '500 ' : '400 ') + "11.5px Outfit, sans-serif"; ctx.textBaseline = 'middle'; ctx.textAlign = right ? 'left' : 'right';
+          ctx.fillStyle = 'rgba(' + (h > 0.05 ? '16,32,46,' + (0.75 + 0.25 * h) : '78,100,117,' + 0.85 * ap) + ')';
+          ctx.fillText(a.name, right ? 9 : -9, 0.5);
+          ctx.restore();
+        }
+      });
+    }
+    var hp = this.hoverP;
+    if (hp >= 0) {
+      var pp = P[hp], D0 = this.data(), tyn = pp.type === 'j' ? 'Journal' : pp.type === 'c' ? 'Conference' : 'Other';
+      var l1 = pp.title.length > 64 ? pp.title.slice(0, 62) + '…' : pp.title, l2 = (pp.k < 6 ? D0.SC[pp.k] : D0.MI[pp.mi]) + ' · ' + YL[pp.y] + ' · ' + tyn + ' · ' + pp.na + (pp.na === 1 ? ' author' : ' authors') + (pp.cat === 2 ? ' · cross-team' : pp.cat === 1 ? ' · multiple PIs' : '');
+      ctx.font = "500 12px Outfit, sans-serif"; var w1 = ctx.measureText(l1).width; ctx.font = "400 11px 'IBM Plex Mono', monospace"; var w3 = Math.max(w1, ctx.measureText(l2).width) + 20;
+      var bx3 = Math.max(4, Math.min(S - w3 - 4, this.mx - w3 / 2)), by3 = this.my > cy ? this.my - 58 : this.my + 18;
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = 'rgba(43,100,137,0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx3, by3, w3, 44, 6); else ctx.rect(bx3, by3, w3, 44); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#10202E'; ctx.font = "500 12px Outfit, sans-serif"; ctx.fillText(l1, bx3 + 10, by3 + 14);
+      ctx.fillStyle = 'rgba(78,100,117,1)'; ctx.font = "400 11px 'IBM Plex Mono', monospace"; ctx.fillText(l2, bx3 + 10, by3 + 31);
+    }
+    if (hp < 0 && hy >= 0 && bpY(hy) > 0 && act < 0) {
+      var label = YL[hy] + ' · ' + C[hy] + (C[hy] === 1 ? ' paper' : ' papers');
+      ctx.font = "500 12px 'IBM Plex Mono', monospace";
+      var w = ctx.measureText(label).width + 20, bx = Math.min(S - w - 4, this.mx + 14), by = Math.max(4, this.my - 36);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = 'rgba(43,100,137,0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, 26, 6); else ctx.rect(bx, by, w, 26); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#10202E'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, bx + 10, by + 13.5);
+    }
+    var ha = this.hoverA;
+    if (hp < 0 && ha >= 0 && ringIn > 0) {
+      var lab = A[ha].full + ' · ' + A[ha].n + (A[ha].n === 1 ? ' paper' : ' papers');
+      ctx.font = "500 12px Outfit, sans-serif";
+      var w2 = ctx.measureText(lab).width + 20, bx2 = Math.max(4, Math.min(S - w2 - 4, this.mx - w2 / 2)), by2 = this.my > cy ? this.my - 42 : this.my + 18;
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.strokeStyle = 'rgba(43,100,137,0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx2, by2, w2, 26, 6); else ctx.rect(bx2, by2, w2, 26); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#10202E'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lab, bx2 + 10, by2 + 13.5);
+    }
+  }
+  renderVals() {
+    var self = this, sel = this.num('sel', -1), selS = this.num('selS', -1), act = this.num('act', -1), pin = this.num('author', -1), step = this.num('step', 0);
+    var Y = ['H2 2023', 'H1 2024', 'H2 2024', 'H1 2025', 'H2 2025', 'H1 2026'], C = [5, 15, 21, 18, 16, 1], CUM = [5, 20, 41, 59, 75, 76], PPL = [8, 25, 46, 52, 60, 60], nodes = [72, 102, 133, 163, 194, 224];
+    var P = this.P || (this.P = this.papers()), A = this.A || (this.A = this.authors()), D = this.data();
+    var SCT = [0, 0, 0, 0, 0, 0, 0]; P.forEach(function (p) { SCT[p.k]++; });
+    var SCN = D.SCF.concat(['7 smaller scopes']);
+    var selC = this.num('selC', -1), selP = this.num('selP', -1);
+    var match = function (p) { return (sel < 0 || p.y === sel) && (selS < 0 || p.k === selS) && (selC < 0 || p.cat === selC); };
+    var nShown = P.filter(match).length;
+    var base = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 7px; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; color: #10202E; transition: background 0.2s, border-color 0.2s; ';
+    var off = base + 'border: 1px solid #D3DDE5; background: transparent', on = base + 'border: 1px solid #2B6489; background: #E3ECF3';
+    var status;
+    if (act >= 0) {
+      var a = A[act];
+      if (sel >= 0) { var n = P.filter(function (p) { return p.y === sel && p.au.indexOf(act) >= 0; }).length; status = a.full + ' · ' + n + ' of ' + Y[sel] + '’s ' + C[sel] + ' papers'; }
+      else status = a.full + ' · ' + a.n + (a.n === 1 ? ' paper · ' : ' papers · ') + a.co + (a.co === 1 ? ' co-author · ' : ' co-authors · ') + Y[a.y0] + (a.y1 > a.y0 ? ' to ' + Y[a.y1] : '') + (pin === act ? ' · pinned' : '');
+    } else if (sel >= 0 || selS >= 0 || selC >= 0) {
+      var tj = 0, tc = 0, to = 0, nn = 0; P.forEach(function (p) { if (match(p)) { nn++; if (p.type === 'j') tj++; else if (p.type === 'c') tc++; else to++; } });
+      status = [selS >= 0 ? SCN[selS] : '', sel >= 0 ? Y[sel] : '', selC === 2 ? 'PIs from different teams' : selC === 1 ? 'Multiple PIs, same team' : selC === 0 ? 'Fewer than 2 PIs' : ''].filter(Boolean).join(' · ') + ' · ' + nn + (nn === 1 ? ' paper · ' : ' papers · ') + tj + ' journal · ' + tc + ' conference · ' + to + ' other';
+    } else if (step >= 1 && step <= 6) status = CUM[step - 1] + ' papers · ' + PPL[step - 1] + ' people · through ' + Y[step - 1];
+    else if (step === 7) status = '76 papers · 60 people · October 2023 to January 2026';
+    else status = 'Scroll to grow the flake';
+    function dot(i) {
+      var reached = step >= i, now = step === i;
+      return 'position: absolute; left: -7px; top: calc(50% - 6px); width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; transition: background 0.3s, border-color 0.3s, transform 0.3s; border: 1.5px solid ' + (reached ? '#2B6489' : '#D3DDE5') + '; background: ' + (now ? '#2B6489' : '#F4F7FA') + '; transform: scale(' + (now ? 1.25 : 1) + ')';
+    }
+    function pick(i) { self.setState({ sel: sel === i ? -1 : i }); }
+    // ----- detail card
+    var AU = D.AU, cp = selP >= 0 ? P[selP] : null, cpe = pin >= 0 && !cp ? A[pin] : null;
+    var order = P.filter(match).map(function (p) { return p.id; }); if (cp && order.indexOf(cp.id) < 0) order = P.map(function (p) { return p.id; });
+    var oi = cp ? order.indexOf(cp.id) : -1;
+    function scName(p) { return p.k < 6 ? SCN[p.k] : D.MI[p.mi]; }
+    function sw(k, sz) { return 'display: inline-block; flex: none; width: ' + sz + 'px; height: ' + sz + 'px; border-radius: 3px; margin-top: 3px; background: ' + self.scol(k); }
+    var hidden = 'display: none', card = {
+      cardStyle: cp || cpe ? '' : 'display: none',
+      paperView: cp ? '' : hidden, personView: cpe ? '' : hidden,
+      closeCard: function () { if (selP >= 0) self.setState({ selP: -1 }); else self.setState({ author: -1 }); },
+      navBtn: 'font: inherit; font-size: 16px; line-height: 1; width: 28px; height: 28px; border-radius: 7px; border: 1px solid #D3DDE5; background: transparent; color: #10202E; cursor: pointer',
+      prevP: function () { if (order.length) self.setState({ selP: order[(oi - 1 + order.length) % order.length] }); },
+      nextP: function () { if (order.length) self.setState({ selP: order[(oi + 1) % order.length] }); },
+      cPos: cp ? (oi + 1) + ' / ' + order.length : ''
+    };
+    if (cp) {
+      card.cScope = scName(cp); card.cScopeSw = sw(cp.k, 10).replace('margin-top: 3px; ', '');
+      card.cTitle = cp.full; card.cMeta = cp.rtype + ' · ' + cp.date + ' · ' + Y[cp.y]; card.cVenue = cp.venue;
+      card.cCollab = cp.cat === 2 ? 'PIs from different teams' : cp.cat === 1 ? 'Multiple PIs, same team' : 'Fewer than 2 PIs';
+      card.cCollabNote = cp.npi + (cp.npi === 1 ? ' PI author' : ' PI authors') + (cp.teams ? ' · ' + cp.teams : '');
+      card.cCollabStyle = 'display: flex; align-items: center; gap: 9px; margin-top: 12px; padding: 9px 10px; border-radius: 8px; font-size: 13px; ' + (cp.cat === 2 ? 'border: 1px solid #2B6489; background: #E3ECF3' : 'border: 1px solid #D3DDE5');
+      card.cCollabRing = cp.cat === 1 ? 'display: inline-flex' : hidden; card.cCollabDia = cp.cat === 2 ? 'display: inline-flex' : hidden;
+      card.cAuthorsLabel = cp.na + (cp.na === 1 ? ' AUTHOR' : ' AUTHORS') + ' · CLICK A NAME TO SEE THEIR PAPERS';
+      card.cAuthors = cp.au.map(function (ai) { var isPI = AU[ai][3]; return { name: A[ai].full, tag: (isPI ? 'PI · ' : '') + AU[ai][4], pick: function () { self.setState({ author: ai, selP: -1 }); },
+        tagStyle: "margin-left: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; color: " + (isPI ? '#2B6489' : '#4E6475'),
+        style: 'font: inherit; font-size: 12.5px; padding: 5px 9px; border-radius: 999px; cursor: pointer; color: #10202E; background: transparent; border: 1px solid ' + (isPI ? '#2B6489' : '#D3DDE5') }; });
+      card.cLink = cp.link || '#'; card.cLinkStyle = cp.link ? 'font-size: 13px; font-weight: 500; color: #2B6489; text-decoration: none' : hidden; card.cNoLinkStyle = cp.link ? hidden : 'font-size: 12px; color: #4E6475';
+    } else { card.cScope = card.cTitle = card.cMeta = card.cVenue = card.cCollab = card.cCollabNote = card.cAuthorsLabel = card.cPos = ''; card.cAuthors = []; card.cLink = '#'; card.cLinkStyle = card.cNoLinkStyle = card.cCollabRing = card.cCollabDia = card.cCollabStyle = card.cScopeSw = hidden; }
+    if (cpe) {
+      var mine = P.filter(function (p) { return p.au.indexOf(pin) >= 0; }).reverse();
+      card.pName = cpe.full; card.pMeta = AU[pin][4] + (AU[pin][3] ? ' · PI' : '') + ' · ' + cpe.n + (cpe.n === 1 ? ' paper · ' : ' papers · ') + cpe.co + (cpe.co === 1 ? ' co-author' : ' co-authors');
+      card.pPapersLabel = 'PAPERS, NEWEST FIRST';
+      card.pPapers = mine.map(function (p) { return { title: p.title, meta: Y[p.y] + ' · ' + p.rtype + (p.cat === 2 ? ' · cross-team' : p.cat === 1 ? ' · multiple PIs' : ''), sw: sw(p.k, 9), pick: function () { self.setState({ selP: p.id }); } }; });
+    } else { card.pName = card.pMeta = card.pPapersLabel = ''; card.pPapers = []; }
+    function pickS(i) { self.setState({ selS: selS === i ? -1 : i, author: -1 }); }
+    return Object.assign(card, {
+      paint: function (el) { if (el) self.el = el; },
+      s0: this.stepRef(0), s1: this.stepRef(1), s2: this.stepRef(2), s3: this.stepRef(3), s4: this.stepRef(4), s5: this.stepRef(5), s6: this.stepRef(6), s7: this.stepRef(7),
+      dot1: dot(1), dot2: dot(2), dot3: dot(3), dot4: dot(4), dot5: dot(5), dot6: dot(6), dot7: dot(7),
+      move: function (e) {
+        var cv = e.currentTarget, rc = cv.getBoundingClientRect(), x = (e.clientX - rc.left) * 772 / rc.width, y = (e.clientY - rc.top) * 772 / rc.height;
+        var d = Math.hypot(x - 386, y - 386), hy = -1, ha = -1, hp = -1, bd2 = 7;
+        (self.pos || []).forEach(function (q) { var dd = Math.hypot(q[0] - x, q[1] - y); if (dd < bd2) { bd2 = dd; hp = q[2]; } });
+        if (hp >= 0) {}
+        else if (d > 284) {
+          var an = Math.atan2(y - 386, x - 386), bd = 0.06;
+          for (var ai = 0; ai < 60; ai++) { var df = Math.abs(Math.atan2(Math.sin(an - self.ang(ai)), Math.cos(an - self.ang(ai)))); if (df < bd) { bd = df; ha = ai; } }
+        } else if (d > 44) {
+          var best = 22; nodes.forEach(function (n, i) { var dd = Math.abs(d - (n + 10)); if (dd < best) { best = dd; hy = i; } });
+        }
+        self.hoverY = hy; self.hoverA = ha; self.hoverP = hp; self.mx = x; self.my = y; cv.style.cursor = hy >= 0 || ha >= 0 || hp >= 0 ? 'pointer' : 'default';
+      },
+      leave: function () { self.hoverY = -1; self.hoverA = -1; self.hoverP = -1; },
+      click: function () {
+        if (self.hoverA >= 0) self.setState({ author: pin === self.hoverA ? -1 : self.hoverA, selP: -1 });
+        else if (self.hoverP >= 0) self.setState({ selP: self.hoverP });
+        else if (self.hoverY >= 0) pick(self.hoverY);
+      },
+      status: status,
+      all: function () { self.setState({ sel: -1, selS: -1, selC: -1, author: -1 }); },
+      clearStyle: 'font: inherit; font-size: 12px; white-space: nowrap; flex: none; padding: 6px 10px; border-radius: 999px; cursor: pointer; border: 1px solid #D3DDE5; background: transparent; color: #10202E; transition: opacity 0.2s; ' + (sel >= 0 || selS >= 0 || selC >= 0 ? 'opacity: 1' : 'opacity: 0; pointer-events: none'),
+      shown: String(nShown),
+      shownLabel: (sel < 0 && selS < 0 && selC < 0) ? 'papers · all scopes, all half-years' : 'of 76 papers · ' + [selS >= 0 ? SCN[selS] : '', sel >= 0 ? Y[sel] : '', selC === 1 ? 'Multiple PIs, same team' : selC === 2 ? 'PIs from different teams' : selC === 0 ? 'Fewer than 2 PIs' : ''].filter(Boolean).join(' · '),
+      collabs: [[0, 'Fewer than 2 PIs'], [1, 'Multiple PIs, same team'], [2, 'PIs from different teams']].map(function (c) {
+        var i = c[0], me = selC === i, dim = selC >= 0 && !me, n = P.filter(function (p) { return p.cat === i; }).length, show = 'display: inline-flex; flex: none; width: 16px; justify-content: center', hide = 'display: none';
+        return { name: c[1], count: String(n), pressed: String(me), s0: i === 0 ? show : hide, s1: i === 1 ? show : hide, s2: i === 2 ? show : hide, pick: function () { self.setState({ selC: selC === i ? -1 : i }); },
+          style: 'display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; color: #10202E; border: 1px solid ' + (me ? '#2B6489' : 'transparent') + '; background: ' + (me ? '#E3ECF3' : 'transparent') + '; opacity: ' + (dim ? 0.5 : 1) };
+      }),
+      scopes: SCN.map(function (nm, i) {
+        var rgb = self.rgb(self.scol(i)), me = selS === i, dim = selS >= 0 && !me;
+        return { name: nm, count: String(SCT[i]), color: self.scol(i), pressed: String(me), pick: function () { pickS(i); },
+          style: 'display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; color: #10202E; border: 1px solid ' + (me ? 'rgba(' + rgb + ',0.75)' : 'transparent') + '; background: ' + (me ? 'rgba(' + rgb + ',0.13)' : 'transparent') + '; opacity: ' + (dim ? 0.5 : 1),
+          bar: 'display: block; height: 100%; border-radius: 2px; width: ' + Math.round(SCT[i] / 21 * 100) + '%; background: ' + self.scol(i) };
+      }),
+      years: (function () { var cnt = Y.map(function (y, i) { return P.filter(function (p) { return p.y === i && (selS < 0 || p.k === selS) && (selC < 0 || p.cat === selC); }).length; }), mY = Math.max(1, Math.max.apply(null, cnt)); return Y.map(function (y, i) {
+        var me = sel === i, dim = sel >= 0 && !me, nY = cnt[i];
+        return { count: String(nY), top: y.slice(0, 2), bot: y.slice(3), aria: y + ', ' + nY + ' papers', pressed: String(me), pick: function () { pick(i); },
+          style: 'display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px 7px; border-radius: 8px; font: inherit; cursor: pointer; border: 1px solid ' + (me ? '#2B6489' : 'transparent') + '; background: ' + (me ? '#E3ECF3' : 'transparent') + '; opacity: ' + (dim ? 0.5 : 1),
+          bar: 'display: block; width: 60%; max-width: 22px; border-radius: 3px 3px 1px 1px; transition: height 0.4s, background 0.2s; height: ' + Math.max(3, Math.round(nY / mY * 58)) + 'px; background: ' + (me ? '#2B6489' : selS >= 0 ? self.scol(selS) : '#B9C8D4') };
+      }); })()
+    });
+  }
+}
+window.__boot(Component, "<div style=\"background: #F4F7FA; color: #10202E; font-family: Outfit, system-ui, sans-serif\">\n  <div style=\"max-width: 1600px; margin: 0 auto; padding: 0 32px\">\n    <div class=\"sf-row\">\n      <div class=\"sf-viz\">\n        <aside class=\"sf-card\" style=\"{{ cardStyle }}\" aria-live=\"polite\">\n          <div style=\"{{ paperView }}\">\n            <div style=\"display: flex; align-items: center; justify-content: space-between; gap: 10px\">\n              <span style=\"display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #4E6475\"><span style=\"{{ cScopeSw }}\"></span>{{ cScope }}</span>\n              <button type=\"button\" onClick=\"{{ closeCard }}\" aria-label=\"Close details\" style=\"font: inherit; font-size: 18px; line-height: 1; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #D3DDE5; background: transparent; color: #10202E; cursor: pointer\">\u00d7</button>\n            </div>\n            <h3 style=\"margin: 10px 0 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 19px; line-height: 1.25\">{{ cTitle }}</h3>\n            <div style=\"margin-top: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 1.5; color: #4E6475\">{{ cMeta }}</div>\n            <div style=\"margin-top: 4px; font-size: 12.5px; color: #4E6475\">{{ cVenue }}</div>\n            <div style=\"{{ cCollabStyle }}\"><span style=\"{{ cCollabRing }}\"><svg width=\"14\" height=\"14\" viewBox=\"-7 -7 14 14\" aria-hidden=\"true\"><polygon points=\"0,-3.2 2.8,-1.6 2.8,1.6 0,3.2 -2.8,1.6 -2.8,-1.6\" fill=\"#4E6475\"></polygon><polygon points=\"0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3\" fill=\"none\" stroke=\"#1D3A52\" stroke-width=\"0.9\"></polygon></svg></span><span style=\"{{ cCollabDia }}\"><svg width=\"16\" height=\"16\" viewBox=\"-8 -8 16 16\" aria-hidden=\"true\"><polygon points=\"0,-2.6 2.25,-1.3 2.25,1.3 0,2.6 -2.25,1.3 -2.25,-1.3\" fill=\"#4E6475\"></polygon><path d=\"M0,-3.8V-7.5M3.3,-1.9L6.5,-3.75M3.3,1.9L6.5,3.75M0,3.8V7.5M-3.3,1.9L-6.5,3.75M-3.3,-1.9L-6.5,-3.75\" stroke=\"#1D3A52\" stroke-width=\"1\" stroke-linecap=\"round\"></path></svg></span><span><span style=\"display: block; font-weight: 500\">{{ cCollab }}</span><span style=\"display: block; font-size: 11.5px; color: #4E6475\">{{ cCollabNote }}</span></span></div>\n            <div style=\"margin-top: 14px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: #4E6475\">{{ cAuthorsLabel }}</div>\n            <div style=\"display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px\">\n              <sc-for list=\"{{ cAuthors }}\" as=\"item\" hint-placeholder-count=\"4\">\n                <button type=\"button\" onClick=\"{{ item.pick }}\" style=\"{{ item.style }}\">{{ item.name }}<span style=\"{{ item.tagStyle }}\">{{ item.tag }}</span></button>\n              </sc-for>\n            </div>\n            <div style=\"display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #D3DDE5\">\n              <a href=\"{{ cLink }}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"{{ cLinkStyle }}\">View publication \u2197</a>\n              <span style=\"{{ cNoLinkStyle }}\">No public link recorded</span>\n              <span style=\"display: inline-flex; gap: 4px\">\n                <button type=\"button\" onClick=\"{{ prevP }}\" aria-label=\"Previous paper\" style=\"{{ navBtn }}\">\u2039</button>\n                <span style=\"font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #4E6475; align-self: center; min-width: 44px; text-align: center\">{{ cPos }}</span>\n                <button type=\"button\" onClick=\"{{ nextP }}\" aria-label=\"Next paper\" style=\"{{ navBtn }}\">\u203a</button>\n              </span>\n            </div>\n          </div>\n          <div style=\"{{ personView }}\">\n            <div style=\"display: flex; align-items: center; justify-content: space-between; gap: 10px\">\n              <span style=\"font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: #4E6475\">PERSON</span>\n              <button type=\"button\" onClick=\"{{ closeCard }}\" aria-label=\"Close details\" style=\"font: inherit; font-size: 18px; line-height: 1; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #D3DDE5; background: transparent; color: #10202E; cursor: pointer\">\u00d7</button>\n            </div>\n            <h3 style=\"margin: 6px 0 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 22px; line-height: 1.2\">{{ pName }}</h3>\n            <div style=\"margin-top: 6px; font-size: 12.5px; color: #4E6475\">{{ pMeta }}</div>\n            <div style=\"margin-top: 14px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: #4E6475\">{{ pPapersLabel }}</div>\n            <div style=\"display: flex; flex-direction: column; gap: 2px; margin-top: 6px\">\n              <sc-for list=\"{{ pPapers }}\" as=\"item\" hint-placeholder-count=\"4\">\n                <button type=\"button\" onClick=\"{{ item.pick }}\" style=\"display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 7px 8px; border: 0; border-radius: 7px; background: transparent; font: inherit; text-align: left; color: #10202E; cursor: pointer\" class=\"sf-row-btn\"><span style=\"{{ item.sw }}\"></span><span style=\"flex: 1; min-width: 0\"><span style=\"display: block; font-size: 13px; line-height: 1.3\">{{ item.title }}</span><span style=\"display: block; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #4E6475; margin-top: 2px\">{{ item.meta }}</span></span></button>\n              </sc-for>\n            </div>\n          </div>\n        </aside>\n        <canvas class=\"sf-canvas\" ref=\"{{ paint }}\" onMouseMove=\"{{ move }}\" onMouseLeave=\"{{ leave }}\" onClick=\"{{ click }}\" width=\"1544\" height=\"1544\" aria-label=\"Snowflake of research outputs: one pair of branches per half-year, one crystal per paper, with the people who wrote them in a ring around it\"></canvas>\n        <div style=\"display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center\">\n          <div style=\"font-size: 13px; color: #10202E\">{{ status }}</div>\n          <div class=\"sf-legend\" style=\"display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #4E6475\">\n            \n            <div style=\"display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px\">\n              <span style=\"display: inline-flex; align-items: center; gap: 6px\"><svg width=\"11\" height=\"11\" viewBox=\"-6 -6 12 12\" aria-hidden=\"true\"><polygon points=\"0,-4.5 3.9,-2.25 3.9,2.25 0,4.5 -3.9,2.25 -3.9,-2.25\" fill=\"#4E6475\"></polygon></svg>Journal</span>\n              <span style=\"display: inline-flex; align-items: center; gap: 6px\"><svg width=\"11\" height=\"11\" viewBox=\"-6 -6 12 12\" aria-hidden=\"true\"><polygon points=\"0,-4.5 3.9,-2.25 3.9,2.25 0,4.5 -3.9,2.25 -3.9,-2.25\" fill=\"none\" stroke=\"#4E6475\" stroke-width=\"1.2\"></polygon></svg>Conference</span>\n              <span style=\"display: inline-flex; align-items: center; gap: 6px\"><svg width=\"11\" height=\"11\" viewBox=\"-6 -6 12 12\" aria-hidden=\"true\"><circle r=\"1.8\" fill=\"#4E6475\"></circle></svg>Other</span>\n              <span>Bigger crystal = more authors</span>\n            </div>\n            <div style=\"display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px\">\n              <span style=\"display: inline-flex; align-items: center; gap: 6px; color: #10202E\"><svg width=\"16\" height=\"16\" viewBox=\"-8 -8 16 16\" aria-hidden=\"true\"><polygon points=\"0,-2.6 2.25,-1.3 2.25,1.3 0,2.6 -2.25,1.3 -2.25,-1.3\" fill=\"#4E6475\"></polygon><path d=\"M0,-3.8V-7.5M3.3,-1.9L6.5,-3.75M3.3,1.9L6.5,3.75M0,3.8V7.5M-3.3,1.9L-6.5,3.75M-3.3,-1.9L-6.5,-3.75\" stroke=\"#1D3A52\" stroke-width=\"1\" stroke-linecap=\"round\"></path></svg>PIs from different teams</span>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class=\"sf-text\" style=\"border-left: 1px solid #D3DDE5\">\n        <section class=\"sf-step\" ref=\"{{ s0 }}\" data-step=\"0\" style=\"min-height: 820px\">\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #2B6489\">CANSTOREnergy \u00b7 Research outputs</div>\n          <h1 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1.08\">Title to be added</h1>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">Description to be added.</p>\n          <div style=\"display: flex; flex-direction: column; gap: 6px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 88px; line-height: 0.85\">76</span><span style=\"font-size: 13px; color: #4E6475\">papers \u00b7 Oct 2023 to Jan 2026</span></div>\n          <div style=\"display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #2B6489; margin-top: 12px\">Scroll to watch it grow<svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" aria-hidden=\"true\"><path d=\"M6 1v10M2 7l4 4 4-4\" fill=\"none\" stroke=\"#2B6489\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg></div>\n        </section>\n        <section class=\"sf-step\" ref=\"{{ s1 }}\" data-step=\"1\">\n          <span style=\"{{ dot1 }}\"></span>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 14px; letter-spacing: 0.1em; color: #2B6489\">H2 2023</div>\n          <h2 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.12\">H2 2023 title to be added</h2>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">H2 2023 description to be added.</p>\n          <div style=\"display: flex; flex-direction: column; gap: 6px; margin-top: 2px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 88px; line-height: 0.85; letter-spacing: -0.01em\">5</span><span style=\"font-size: 13px; color: #4E6475\">papers so far \u00b7 <span style=\"color: #2B6489\">+5 this half-year</span></span></div>\n        </section>\n        <section class=\"sf-step\" ref=\"{{ s2 }}\" data-step=\"2\">\n          <span style=\"{{ dot2 }}\"></span>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 14px; letter-spacing: 0.1em; color: #2B6489\">H1 2024</div>\n          <h2 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.12\">H1 2024 title to be added</h2>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">H1 2024 description to be added.</p>\n          <div style=\"display: flex; flex-direction: column; gap: 6px; margin-top: 2px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 88px; line-height: 0.85; letter-spacing: -0.01em\">20</span><span style=\"font-size: 13px; color: #4E6475\">papers so far \u00b7 <span style=\"color: #2B6489\">+15 this half-year</span></span></div>\n        </section>\n        <section class=\"sf-step\" ref=\"{{ s3 }}\" data-step=\"3\">\n          <span style=\"{{ dot3 }}\"></span>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 14px; letter-spacing: 0.1em; color: #2B6489\">H2 2024</div>\n          <h2 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.12\">H2 2024 title to be added</h2>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">H2 2024 description to be added.</p>\n          <div style=\"display: flex; flex-direction: column; gap: 6px; margin-top: 2px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 88px; line-height: 0.85; letter-spacing: -0.01em\">41</span><span style=\"font-size: 13px; color: #4E6475\">papers so far \u00b7 <span style=\"color: #2B6489\">+21 this half-year</span></span></div>\n        </section>\n        <section class=\"sf-step\" ref=\"{{ s4 }}\" data-step=\"4\">\n          <span style=\"{{ dot4 }}\"></span>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 14px; letter-spacing: 0.1em; color: #2B6489\">H1 2025</div>\n          <h2 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.12\">H1 2025 title to be added</h2>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">H1 2025 description to be added.</p>\n          <div style=\"display: flex; flex-direction: column; gap: 6px; margin-top: 2px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 88px; line-height: 0.85; letter-spacing: -0.01em\">59</span><span style=\"font-size: 13px; color: #4E6475\">papers so far \u00b7 <span style=\"color: #2B6489\">+18 this half-year</span></span></div>\n        </section>\n        <section class=\"sf-step\" ref=\"{{ s5 }}\" data-step=\"5\">\n          <span style=\"{{ dot5 }}\"></span>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 14px; letter-spacing: 0.1em; color: #2B6489\">H2 2025</div>\n          <h2 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.12\">H2 2025 title to be added</h2>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">H2 2025 description to be added.</p>\n          <div style=\"display: flex; flex-direction: column; gap: 6px; margin-top: 2px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 88px; line-height: 0.85; letter-spacing: -0.01em\">75</span><span style=\"font-size: 13px; color: #4E6475\">papers so far \u00b7 <span style=\"color: #2B6489\">+16 this half-year</span></span></div>\n        </section>\n        <section class=\"sf-step\" ref=\"{{ s6 }}\" data-step=\"6\">\n          <span style=\"{{ dot6 }}\"></span>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 14px; letter-spacing: 0.1em; color: #2B6489\">H1 2026</div>\n          <h2 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.12\">H1 2026 title to be added</h2>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">H1 2026 description to be added.</p>\n          <div style=\"display: flex; flex-direction: column; gap: 6px; margin-top: 2px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 88px; line-height: 0.85; letter-spacing: -0.01em\">76</span><span style=\"font-size: 13px; color: #4E6475\">papers so far \u00b7 <span style=\"color: #2B6489\">+1 this half-year</span></span></div>\n        </section>\n        <section class=\"sf-step\" ref=\"{{ s7 }}\" data-step=\"7\" style=\"min-height: 820px\">\n          <span style=\"{{ dot7 }}\"></span>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #2B6489\">Explore</div>\n          <h2 style=\"margin: 0; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 29px; line-height: 1.12\">Explore title to be added</h2>\n          <p style=\"margin: 0; font-size: 15px; line-height: 1.6; color: #4E6475\">Explore description to be added.</p>\n          <div style=\"display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #D3DDE5\">\n            <div style=\"display: flex; flex-direction: column; gap: 4px\"><span style=\"font-family: Newsreader, Georgia, serif; font-size: 56px; line-height: 0.85\">{{ shown }}</span><span style=\"font-size: 12px; color: #4E6475\">{{ shownLabel }}</span></div>\n            <button type=\"button\" onClick=\"{{ all }}\" style=\"{{ clearStyle }}\">Clear filters</button>\n          </div>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.12em; color: #4E6475\">RESEARCH SCOPE</div>\n          <div style=\"display: flex; flex-direction: column; gap: 2px; margin-top: -4px\">\n            <sc-for list=\"{{ scopes }}\" as=\"item\" hint-placeholder-count=\"7\">\n              <button type=\"button\" class=\"sf-chip\" onClick=\"{{ item.pick }}\" aria-pressed=\"{{ item.pressed }}\" style=\"{{ item.style }}\">\n                <span style=\"display: flex; align-items: center; gap: 9px; width: 100%\">\n                  <svg width=\"12\" height=\"12\" viewBox=\"-6 -6 12 12\" aria-hidden=\"true\" style=\"flex: none\"><polygon points=\"0,-5.5 4.8,-2.75 4.8,2.75 0,5.5 -4.8,2.75 -4.8,-2.75\" fill=\"{{ item.color }}\"></polygon></svg>\n                  <span style=\"flex: 1; min-width: 0\">{{ item.name }}</span>\n                  <span style=\"font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #4E6475\">{{ item.count }}</span>\n                </span>\n                <span style=\"display: block; width: 100%; height: 3px; border-radius: 2px; background: #E1E8EE; margin-top: 7px; overflow: hidden\"><span style=\"{{ item.bar }}\"></span></span>\n              </button>\n            </sc-for>\n          </div>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.12em; color: #4E6475; margin-top: 6px\">COLLABORATION</div>\n          <div style=\"display: flex; flex-direction: column; gap: 2px; margin-top: -4px\">\n            <sc-for list=\"{{ collabs }}\" as=\"item\" hint-placeholder-count=\"3\">\n              <button type=\"button\" class=\"sf-chip\" onClick=\"{{ item.pick }}\" aria-pressed=\"{{ item.pressed }}\" style=\"{{ item.style }}\">\n                <span style=\"display: flex; align-items: center; gap: 9px; width: 100%\">\n                  <span style=\"{{ item.s0 }}\"><svg width=\"14\" height=\"14\" viewBox=\"-7 -7 14 14\" aria-hidden=\"true\"><polygon points=\"0,-3.6 3.1,-1.8 3.1,1.8 0,3.6 -3.1,1.8 -3.1,-1.8\" fill=\"#4E6475\"></polygon></svg></span>\n                  <span style=\"{{ item.s1 }}\"><svg width=\"14\" height=\"14\" viewBox=\"-7 -7 14 14\" aria-hidden=\"true\"><polygon points=\"0,-3.2 2.8,-1.6 2.8,1.6 0,3.2 -2.8,1.6 -2.8,-1.6\" fill=\"#4E6475\"></polygon><polygon points=\"0,-6 5.2,-3 5.2,3 0,6 -5.2,3 -5.2,-3\" fill=\"none\" stroke=\"#1D3A52\" stroke-width=\"0.9\"></polygon></svg></span>\n                  <span style=\"{{ item.s2 }}\"><svg width=\"16\" height=\"16\" viewBox=\"-8 -8 16 16\" aria-hidden=\"true\"><polygon points=\"0,-2.6 2.25,-1.3 2.25,1.3 0,2.6 -2.25,1.3 -2.25,-1.3\" fill=\"#4E6475\"></polygon><path d=\"M0,-3.8V-7.5M3.3,-1.9L6.5,-3.75M3.3,1.9L6.5,3.75M0,3.8V7.5M-3.3,1.9L-6.5,3.75M-3.3,-1.9L-6.5,-3.75\" stroke=\"#1D3A52\" stroke-width=\"1\" stroke-linecap=\"round\"></path></svg></span>\n                  <span style=\"flex: 1; min-width: 0\">{{ item.name }}</span>\n                  <span style=\"font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #4E6475\">{{ item.count }}</span>\n                </span>\n              </button>\n            </sc-for>\n          </div>\n          <div style=\"font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.12em; color: #4E6475; margin-top: 6px\">HALF-YEAR</div>\n          <div style=\"display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: -4px\">\n            <sc-for list=\"{{ years }}\" as=\"item\" hint-placeholder-count=\"6\">\n              <button type=\"button\" class=\"sf-col\" onClick=\"{{ item.pick }}\" aria-pressed=\"{{ item.pressed }}\" aria-label=\"{{ item.aria }}\" style=\"{{ item.style }}\">\n                <span style=\"font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #10202E\">{{ item.count }}</span>\n                <span style=\"display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 58px\"><span style=\"{{ item.bar }}\"></span></span>\n                <span style=\"font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; line-height: 1.25; color: #4E6475; text-align: center\">{{ item.top }}<br>{{ item.bot }}</span>\n              </button>\n            </sc-for>\n          </div>\n        </section>\n      </div>\n    </div>\n    <footer style=\"border-top: 1px solid #D3DDE5; padding: 28px 0 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 13px; color: #4E6475\">\n      <span>CANSTOREnergy research outputs, October 2023 to January 2026</span>\n      <span>Data: 76 completed outputs \u00b7 60 contributors \u00b7 13 research scopes</span>\n    </footer>\n  </div>\n</div>", {"ink": "#1D3A52", "motion": true});
+</script>
+</body>
+</html>
