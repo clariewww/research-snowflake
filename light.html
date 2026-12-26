@@ -26,7 +26,6 @@ body{margin:0;background:#F4F7FA}
 </style>
 </head>
 <body>
-<a href="dark.html" style="position: fixed; top: 14px; right: 16px; z-index: 10; font: 500 12px Outfit, system-ui, sans-serif; color: #4E6475; text-decoration: none; padding: 6px 12px; border: 1px solid #D3DDE5; border-radius: 999px; background: #F4F7FA">Dark version</a>
 <div id="root"></div>
 <script>
 (function () {
@@ -180,7 +179,7 @@ class Component extends DCLogic {
     var S = 772, ctx = el.getContext('2d');
     ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, S, S);
     var P = this.P, A = this.A, C = [0, 0, 0, 0, 0, 0, 0, 0], YN = ['Year 1', 'Year 2', 'Year 3', 'Year 4'], YC = [0, 0, 0, 0]; P.forEach(function (p) { C[p.y]++; YC[p.py]++; });
-    var nodes = [58, 76, 100, 126, 153, 180, 206, 232], cx = S / 2, cy = S / 2, T60 = Math.PI / 3, c = this.rgb(ink), cd = this.rgb(this.tcol(1, ink)), cv = this.rgb(this.tcol(2, ink)), self = this, RA = 300, g = this.g, AU = this.data().AU;
+    var nodes = [59, 78, 103, 127, 155, 183, 212, 241], cx = S / 2, cy = S / 2, T60 = Math.PI / 3, c = this.rgb(ink), cd = this.rgb(this.tcol(1, ink)), cv = this.rgb(this.tcol(2, ink)), self = this, RA = 300, LEN = [19, 25, 42, 58, 84, 74, 62, 46], g = this.g, AU = this.data().AU;
     function cl(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
     function eo(v) { v = cl(v); return 1 - Math.pow(1 - v, 3); }
     function back(v) { v = cl(v); var k = 1.70158; return 1 + (k + 1) * Math.pow(v - 1, 3) + k * Math.pow(v - 1, 2); }
@@ -190,15 +189,15 @@ class Component extends DCLogic {
     function tb(x1, y1, x2, y2, w1, w2) { var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; ctx.beginPath(); ctx.moveTo(x1 + nx * w1, y1 + ny * w1); ctx.lineTo(x2 + nx * w2, y2 + ny * w2); ctx.lineTo(x2 - nx * w2, y2 - ny * w2); ctx.lineTo(x1 - nx * w1, y1 - ny * w1); ctx.closePath(); ctx.fill(); }
     function bpY(y) { return eo((g - y - 0.4) / 0.6); }
     // spine follows the scroll position
-    var knots = [44, 70, 90, 114, 140, 167, 193, 219, 274], gi = cl(g / 8) * 8, kk = Math.min(7, Math.floor(gi)), L = knots[kk] + (knots[kk + 1] - knots[kk]) * (gi - kk);
+    var knots = [44, 70, 90, 115, 142, 170, 198, 225, 274], gi = cl(g / 8) * 8, kk = Math.min(7, Math.floor(gi)), L = knots[kk] + (knots[kk + 1] - knots[kk]) * (gi - kk);
     var hy = this.hoverY, k2 = motion ? 0.12 : 1, cur = step >= 1 && step <= 8 ? Math.floor((step - 1) / 2) : -1;
     for (var q = 0; q < 8; q++) {
-      var qy = Math.floor(q / 2), tg = sel >= 0 ? (qy === sel ? 1 : 0.14) : hy >= 0 ? (qy === hy ? 1 : 0.35) : act >= 0 ? 0.5 : cur >= 0 ? (qy === cur ? 1 : 0.6) : 0.75 + q * 0.035;
+      var qy = Math.floor(q / 2), tg = sel >= 0 ? (qy === sel ? 1 : 0.14) : hy >= 0 ? (qy === hy ? 1 : 0.35) : act >= 0 ? 0.5 : cur >= 0 ? (qy === cur ? 1 : 0.78) : 0.75 + q * 0.035;
       this.al[q] += (tg - this.al[q]) * k2;
     }
     P.forEach(function (p) {
       var inY = (sel >= 0 ? p.py === sel : hy >= 0 ? p.py === hy : true) && (self.selS < 0 || p.k === self.selS) && (self.selC < 0 || p.cat === self.selC) && self.inTeam(p, self.selT), mine = act >= 0 && p.au.indexOf(act) >= 0;
-      var tg = p.id === self.focusP ? 1 : self.focusP >= 0 ? 0.3 : act >= 0 ? (mine && inY ? 1 : 0.22) : inY ? (cur >= 0 && p.py !== cur ? 0.7 : 0.95) : 0.12;
+      var tg = p.id === self.focusP ? 1 : self.focusP >= 0 ? 0.3 : act >= 0 ? (mine && inY ? 1 : 0.22) : inY ? (cur >= 0 && p.py !== cur ? 0.8 : 0.95) : 0.12;
       self.pa[p.id] += (tg - self.pa[p.id]) * k2;
     });
     A.forEach(function (a, i) {
@@ -213,9 +212,11 @@ class Component extends DCLogic {
     });
     var rot = motion ? t * 0.02 : 0;
     ctx.lineWidth = 1;
+    // only the layer being read gets a guide hexagon
     for (var ry = 0; ry < 8; ry++) {
       if (bpY(ry) <= 0) continue;
       var litL = sel >= 0 ? sel * 2 + 1 : hy >= 0 ? hy * 2 + 1 : act < 0 && step >= 1 && step <= 8 ? step - 1 : -1, lit = ry === litL;
+      if (!lit) continue;
       ctx.setLineDash(lit ? [] : [2, 5]); ctx.strokeStyle = lit ? 'rgba(43,100,137,0.45)' : st(0.07);
       hex(cx, cy, nodes[ry], -Math.PI / 2 + rot); ctx.stroke();
     }
@@ -225,27 +226,29 @@ class Component extends DCLogic {
       var an0 = -Math.PI / 2 + k * T60 + rot, ca0 = Math.cos(an0), sa0 = Math.sin(an0);
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(an0);
       ctx.beginPath(); ctx.moveTo(40, -2.3); ctx.lineTo(Math.max(42, L - 9), -0.9); ctx.lineTo(L, 0); ctx.lineTo(Math.max(42, L - 9), 0.9); ctx.lineTo(40, 2.3); ctx.closePath();
-      ctx.fillStyle = st(0.14); ctx.fill(); ctx.strokeStyle = st(act >= 0 || sel >= 0 ? 0.45 : 0.85); ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = st(0.14); ctx.fill(); ctx.strokeStyle = st(act >= 0 || sel >= 0 ? 0.4 : 0.7); ctx.lineWidth = 0.9; ctx.stroke();
       ctx.lineWidth = 1; ctx.strokeStyle = st(0.6);
       [[250, 8], [260, 6], [268, 4]].forEach(function (q) { var gq = eo((L - q[0]) / 12); if (gq <= 0) return; [-1, 1].forEach(function (s) { ln(q[0], 0, q[0] + Math.cos(s * T60) * q[1] * gq, Math.sin(s * T60) * q[1] * gq); }); });
       for (var y = 0; y < 8; y++) {
         var bp = bpY(y);
         if (bp <= 0) continue;
-        var r = nodes[y], full = C[y] <= 18 ? 8 + C[y] * 2.9 : 60 + (C[y] - 18) * 1.15, dn = C[y] > 18 ? 0.86 : 1, b = full * bp, m = self.al[y];
-        var list = P.filter(function (p) { return p.y === y; });
+        // branch lengths follow a snowflake outline; each output sits on one arm, mirrored on both sides
+        var r = nodes[y], full = LEN[y], m = self.al[y], all = P.filter(function (p) { return p.y === y; });
+        var list = all.length < 12 ? all : all.filter(function (p, i) { return i % 6 === k; }), nd = Math.ceil((list.length - 1) / 2);
+        var b = full * bp, open = motion ? 0.035 * Math.sin(t * 0.7 - y * 0.55) : 0;
         [-1, 1].forEach(function (s) {
-          var dx = Math.cos(s * T60), dy = Math.sin(s * T60);
-          ctx.fillStyle = st(0.9 * m); tb(r, 0, r + dx * b, dy * b, 1.5, 0.35);
+          var ab = s * (T60 + open), dx = Math.cos(ab), dy = Math.sin(ab);
+          ctx.fillStyle = st(0.8 * m); tb(r, 0, r + dx * b, dy * b, 1.05, 0.3);
           list.forEach(function (p, i) {
-            var f = 0.14 + 0.82 * (i + 0.5) / list.length, pop = (bp - f) / 0.16;
+            // the last output is the branch tip, the others sit in pairs of needles
+            var last = i === list.length - 1, f = last ? 1 : 0.28 + 0.5 * (nd > 1 ? Math.floor(i / 2) / (nd - 1) : 0.4), pop = (bp * 1.2 - f) / 0.16;
             if (pop <= 0) return;
-            var pa = self.pa[p.id], pb = back(pop);
-            var px = r + dx * full * f, py = dy * full * f;
-            var side = i % 2 ? 1 : -1, ta = s * (T60 + side * T60), tl = (4.5 + (i % 3) * 3) * (1 - 0.25 * f) * pb * dn;
+            var pa = self.pa[p.id], pb = back(pop), px = r + dx * full * f, py = dy * full * f;
+            var ta = ab + (i % 2 ? 1 : -1) * T60, tl = last ? 0 : (4.5 + full * 0.15 * (1 - f)) * pb;
             var ex = px + Math.cos(ta) * tl, ey = py + Math.sin(ta) * tl;
             var tw = motion ? 0.8 + 0.2 * Math.sin(t * 2.1 + p.m * 40 + k * 1.3) : 1;
-            ctx.strokeStyle = st(0.55 * pa); ctx.lineWidth = 0.7; ln(px, py, ex, ey);
-            var cs = (1.4 + Math.min(p.na, 6) * 0.45) * Math.min(pb, 1.15) * dn;
+            if (tl) { ctx.strokeStyle = st(0.5 * pa); ctx.lineWidth = 0.8; ln(px, py, ex, ey); }
+            var cs = (1.35 + Math.min(p.na, 6) * 0.32) * Math.min(pb, 1.15);
             var pc = p.tm === 1 ? 'rgba(' + cd + ',' + (pa * tw) + ')' : p.tm === 3 ? 'rgba(' + cv + ',' + (pa * tw) + ')' : st(pa * tw);
             if (p.tm === 4) { pc = ctx.createLinearGradient(ex - cs, ey, ex + cs, ey); [c, cd, cv].forEach(function (z, zi) { pc.addColorStop(zi / 3, 'rgba(' + z + ',' + (pa * tw) + ')'); pc.addColorStop((zi + 1) / 3, 'rgba(' + z + ',' + (pa * tw) + ')'); }); }
             if (p.tm === 2) { pc = ctx.createLinearGradient(ex - cs, ey, ex + cs, ey); pc.addColorStop(0, st(pa * tw)); pc.addColorStop(0.5, st(pa * tw)); pc.addColorStop(0.5, 'rgba(' + cd + ',' + (pa * tw) + ')'); pc.addColorStop(1, 'rgba(' + cd + ',' + (pa * tw) + ')'); }
@@ -338,7 +341,7 @@ class Component extends DCLogic {
   }
   renderVals() {
     var self = this, sel = this.num('sel', -1), selS = this.num('selS', -1), act = this.num('act', -1), pin = this.num('author', -1), step = this.num('step', 0);
-    var Y = ['Year 1', 'Year 2', 'Year 3', 'Year 4'], nodes = [58, 76, 100, 126, 153, 180, 206, 232];
+    var Y = ['Year 1', 'Year 2', 'Year 3', 'Year 4'], nodes = [59, 78, 103, 127, 155, 183, 212, 241];
     var P = this.P || (this.P = this.papers()), A = this.A || (this.A = this.authors()), D = this.data();
     var SCT = [0, 0, 0, 0, 0, 0, 0, 0]; P.forEach(function (p) { SCT[p.k]++; });
     var C = Y.map(function (y, i) { return P.filter(function (p) { return p.py === i; }).length; });
